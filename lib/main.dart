@@ -1,0 +1,17 @@
+import 'package:flutter/material.dart';
+
+import 'app.dart';
+import 'core/db/app_database.dart';
+import 'core/services/preferences_service.dart';
+
+/// Entry point. The app is Arabic-first, RTL, offline-first.
+/// No network call happens at startup: the Quran database is installed
+/// from assets on first run and everything else is local.
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = PreferencesService();
+  await prefs.init();
+  final db = AppDatabase();
+  await db.init();
+  runApp(TajweedApp(prefs: prefs, db: db));
+}
