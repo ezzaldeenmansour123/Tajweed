@@ -37,12 +37,14 @@ class _TajweedAppState extends State<TajweedApp> {
     _initError = widget.initError;
   }
 
-  /// Retry the database load after a startup failure. A corrupt copy is
-  /// rebuilt from the bundle by AppDatabase.init itself.
+  /// Retry the startup load after a failure (database or preferences).
+  /// A corrupt DB copy is rebuilt from the bundle by AppDatabase.init
+  /// itself.
   Future<void> _retryInit() async {
     if (_retrying) return;
     setState(() => _retrying = true);
     try {
+      await widget.prefs.init();
       final db = AppDatabase();
       await db.init();
       setState(() {
@@ -69,7 +71,11 @@ class _TajweedAppState extends State<TajweedApp> {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: mode,
-          home: db == null
+          // BUG FIX (v0.2.2): show the error screen whenever startup
+          // failed, not only when db is null — v0.2.1's screen was
+          // unreachable because `db` was already assigned when init()
+          // threw.
+          home: (db == null || _initError != null)
               ? _StartupErrorScreen(
                   error: _initError,
                   retrying: _retrying,

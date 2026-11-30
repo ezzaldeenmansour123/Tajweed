@@ -15,14 +15,21 @@ import 'core/services/preferences_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = PreferencesService();
-  await prefs.init();
   AppDatabase? db;
   Object? initError;
+  // BUG FIX (v0.2.2): v0.2.1 only guarded db.init(). prefs.init() was
+  // outside the try/catch, AND when db.init() threw, `db` was already
+  // assigned (non-null) so the error screen never showed. Now ANY startup
+  // failure leaves db null, so runApp always runs and the app shows the
+  // real error with a retry button instead of dying.
   try {
-    db = AppDatabase();
-    await db.init();
+    await prefs.init();
+    final instance = AppDatabase();
+    await instance.init();
+    db = instance;
   } catch (e) {
     initError = e;
+    db = null;
   }
   runApp(TajweedApp(prefs: prefs, db: db, initError: initError));
 }

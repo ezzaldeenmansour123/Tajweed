@@ -49,7 +49,15 @@ class _IntroScreenState extends State<IntroScreen> {
     if (!mounted || _done) return;
     setState(() => _initialized = true);
     _controller.addListener(_onTick);
-    _controller.play();
+    // BUG FIX (v0.2.2): play() was unawaited and unguarded — if the
+    // platform player fails to start, its Future completes with an error
+    // that nothing catches, killing the isolate (Android crash dialog).
+    // v0.2.1 guarded pause() but NOT play(), so the app still crashed.
+    try {
+      await _controller.play();
+    } catch (_) {
+      _finish();
+    }
   }
 
   void _onTick() {
