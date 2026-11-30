@@ -12,13 +12,29 @@ import 'package:sqflite/sqflite.dart';
 /// it to the app documents directory on first run. If the bundled DB is
 /// missing or fails verification, the reader shows a real error state —
 /// it never invents ayah text.
+///
+/// SINGLETON (bug fix, v0.2.1): every screen in the app creates its own
+/// `AppDatabase()` — Mushaf, Search, Assistant, Settings, Favorites —
+/// and none of them calls init(). Before this fix, only main()'s instance
+/// was ever initialized, so every other screen's `.db` getter threw
+/// StateError ("قاعدة البيانات غير مهيأة بعد") and the Mushaf tab always
+/// showed an error. The factory below makes every `AppDatabase()` return
+/// the one instance main() initialized, so all screens share it.
 class AppDatabase {
+  static AppDatabase? _instance;
+  factory AppDatabase() => _instance ??= AppDatabase._internal();
+  AppDatabase._internal();
+
   static const schemaVersion = 1;
   static const bundledAsset = 'assets/quran.db';
 
   Database? _db;
 
   Future<void> init() async {
+    // Idempotent: a retry (or a second init call) closes any previous
+    // connection first instead of leaking a second one.
+    await _db?.close();
+    _db = null;
     final dir = await getApplicationDocumentsDirectory();
     final path = p.join(dir.path, 'quran.db');
     if (!await File(path).exists()) {
