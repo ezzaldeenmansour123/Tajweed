@@ -34,6 +34,11 @@ flutter:
     # it) — it is only the launcher-icon source for tools/make_icon.py, and
     # it is binary, so it is not committed via the text-only snapshot push.
     # CI generates a temporary B&W placeholder icon when it is absent.
+    # NOTE: assets/quran.db is built by CI (tools/build_db.py) BEFORE the
+    # Flutter build, and MUST be listed here — Flutter only bundles assets
+    # declared in pubspec.yaml. Without this line the APK ships without the
+    # Quran text and rootBundle.load('assets/quran.db') fails on first run.
+    - assets/quran.db
     - assets/fonts/
   fonts:
     # Amiri (SIL OFL 1.1) — downloaded in CI from google/fonts (see
