@@ -1,0 +1,45 @@
+name: tajweed
+description: "تجويد | TAJWEED — رفيقك لفهم القرآن وإتقانه. مصحف عثماني، تفسير، تسميع ذكي، مكتبة صوتية، حفظ وورد — أوفلاين أولاً، بلا إعلانات."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.4.2
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.3
+  http: ^1.4.0
+  crypto: ^3.0.6
+  just_audio: ^0.10.4
+  record: ^6.1.1
+  flutter_local_notifications: ^19.4.2
+  share_plus: ^11.0.0
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # NOTE: assets/app_icon.png is NOT a runtime asset (no Dart code loads
+    # it) — it is only the launcher-icon source for tools/make_icon.py, and
+    # it is binary, so it is not committed via the text-only snapshot push.
+    # CI generates a temporary B&W placeholder icon when it is absent.
+    - assets/fonts/
+  fonts:
+    # Amiri (SIL OFL 1.1) — downloaded in CI from google/fonts (see
+    # .github/workflows/build.yml). Never ship an unlicensed Quran font.
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
