@@ -3,9 +3,27 @@
 
 Run AFTER `flutter create --platforms=android` in CI (see build.yml).
 Sets the fixed applicationId (never change after first shipped build),
+minSdk 24, core library desugaring (required by flutter_local_notifications
+— see https://developer.android.com/studio/write/java8-support.html),
 permissions (minimal: mic only when recording, notifications, exact
 alarms, boot-completed for wird reminders), app label, and night-mode
 support. Fails loudly if the expected Flutter template markers move.
+
+Every patch step is idempotent: re-running the script on an already
+patched file is a no-op for that step.
+
+History of bugs fixed here:
+- The old "already patched" early-return checked only whether
+  `com.tajweed.app` was already in the file. `flutter create --org
+  com.tajweed.app` already writes that namespace/applicationId, so the
+  function returned before ever touching minSdk — minSdk was never
+  actually enforced.
+- The old minSdk replacement wrote Groovy syntax (`minSdk 24`, no `=`)
+  which is invalid in the Kotlin DSL file (`build.gradle.kts`) that
+  Flutter 3.35 generates. The replacement is now syntax-aware.
+- Core library desugaring was missing entirely, so the release build
+  failed at `:app:checkReleaseAarMetadata` because
+  flutter_local_notifications requires it.
 """
 import pathlib
 import re
@@ -16,6 +34,8 @@ APP_BUILD = ROOT / "android" / "app" / "build.gradle"
 APP_BUILD_KTS = ROOT / "android" / "app" / "build.gradle.kts"
 MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
 
+DESUGAR_VERSION = "2.1.5"  # desugar_jdk_libs 2.x needs AGP >= 8.0 (CI: 8.12)
+
 
 def fail(msg):
     print(f"PATCH_ANDROID FAIL: {msg}", file=sys.stderr)
@@ -23,15 +43,84 @@ def fail(msg):
 
 
 def patch_gradle(path, text):
-    if "com.tajweed.app" in text and "applicationId" in text:
-        print(f"{path.name}: already patched")
-        return text
-    text = re.sub(r'namespace\s+"[^"]+"', 'namespace "com.tajweed.app"', text, count=1)
-    text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "com.tajweed.app"', text, count=1)
-    text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.tajweed.app"', text, count=1)
-    text = re.sub(r'minSdk\s*=?.*', 'minSdk 24', text, count=1)
+    is_kts = path.suffix == ".kts"
+    changed = []
+
+    def sub(pattern, replacement, label):
+        nonlocal text
+        new, n = re.subn(pattern, replacement, text, count=1)
+        if n == 0:
+            fail(f"could not apply {label} in {path} — template markers moved?")
+        text = new
+        changed.append(label)
+
+    # --- applicationId / namespace -------------------------------------
+    # flutter create --org com.tajweed.app already writes these, so only
+    # rewrite them when they point somewhere else.
+    if 'namespace "com.tajweed.app"' not in text and \
+            'namespace = "com.tajweed.app"' not in text:
+        sub(r'namespace\s*=?\s*"[^"]+"',
+            'namespace = "com.tajweed.app"' if is_kts else 'namespace "com.tajweed.app"',
+            "namespace")
+    if 'applicationId "com.tajweed.app"' not in text and \
+            'applicationId = "com.tajweed.app"' not in text:
+        sub(r'applicationId\s*=?\s*"[^"]+"',
+            'applicationId = "com.tajweed.app"' if is_kts else 'applicationId "com.tajweed.app"',
+            "applicationId")
+
+    # --- minSdk 24 ------------------------------------------------------
+    # The old code never reached this: the "already patched" early-return
+    # fired first. Enforce it explicitly (and with `=` for Kotlin DSL).
+    if not re.search(r'minSdk\s*=?\s*24\b', text):
+        sub(r'(?<!\w)minSdk\s*=?\s*[^\s\n]+',
+            'minSdk = 24' if is_kts else 'minSdk 24',
+            "minSdk=24")
+
+    # --- core library desugaring flag -----------------------------------
+    # Kotlin DSL (AGP 4.1+): isCoreLibraryDesugaringEnabled = true
+    # Groovy DSL:           coreLibraryDesugaringEnabled true
+    # (The bare `coreLibraryDesugaringEnabled = true` form was AGP 4.0 only.)
+    # "oreLibraryDesugaringEnabled" matches both forms:
+    # KTS    "isCoreLibraryDesugaringEnabled" and Groovy "coreLibraryDesugaringEnabled"
+    if "oreLibraryDesugaringEnabled" not in text:
+        flag = ('isCoreLibraryDesugaringEnabled = true' if is_kts
+                else 'coreLibraryDesugaringEnabled true')
+        m = re.search(r'(compileOptions\s*\{[^}]*?targetCompatibility[^\n]*\n)',
+                      text, re.DOTALL)
+        if m:
+            text = text[:m.end()] + f"        {flag}\n" + text[m.end():]
+        else:
+            m = re.search(r'(compileOptions\s*\{\n)', text)
+            if not m:
+                fail(f"compileOptions block not found in {path} — template moved?")
+            text = text[:m.end()] + f"        {flag}\n" + text[m.end():]
+        changed.append("desugaring flag")
+
+    # --- desugaring library dependency ----------------------------------
+    if "desugar_jdk_libs" not in text:
+        dep = (f'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:{DESUGAR_VERSION}")'
+               if is_kts else
+               f"coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:{DESUGAR_VERSION}'")
+        m = re.search(r'dependencies\s*\{', text)
+        if m:
+            text = text[:m.end()] + f"\n    {dep}" + text[m.end():]
+        else:
+            # The Flutter template has no dependencies block; append one.
+            text = text.rstrip() + f"\n\ndependencies {{\n    {dep}\n}}\n"
+        changed.append("desugar dependency")
+
+    # --- final verification ---------------------------------------------
     if "com.tajweed.app" not in text:
-        fail(f"could not set applicationId in {path}")
+        fail(f"applicationId com.tajweed.app missing after patch in {path}")
+    if not re.search(r'minSdk\s*=?\s*24\b', text):
+        fail(f"minSdk 24 not present after patch in {path}")
+    if "oreLibraryDesugaringEnabled" not in text or "desugar_jdk_libs" not in text:
+        fail(f"core library desugaring not present after patch in {path}")
+
+    if changed:
+        print(f"{path.name}: patched ({', '.join(changed)})")
+    else:
+        print(f"{path.name}: already patched")
     return text
 
 
