@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Resize assets/app_icon.png (512px, temporary B&W placeholder) into the
-Android mipmap densities. The real black-and-white logo is supplied by the
-owner later; this placeholder is text-only and is marked as such in
-README.md / PHASE1_REPORT.md. Never present it as the final brand.
+"""Resize assets/app_icon.png (the owner's real black-and-white logo,
+supplied 2026-11-30) into the Android mipmap densities. If the source file
+is absent (binary files are not committed via the text-only snapshot push),
+generate a temporary B&W placeholder — white square, dark-blue circle,
+white letter T — so CI still produces a launcher icon. The placeholder is
+text-only and is marked as such in README.md / PHASE1_REPORT.md. Never
+present it as the final brand.
 """
 import os
 from PIL import Image

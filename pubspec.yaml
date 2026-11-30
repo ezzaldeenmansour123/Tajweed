@@ -1,7 +1,7 @@
 name: tajweed
 description: "تجويد | TAJWEED — رفيقك لفهم القرآن وإتقانه. مصحف عثماني، تفسير، تسميع ذكي، مكتبة صوتية، حفظ وورد — أوفلاين أولاً، بلا إعلانات."
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -18,6 +18,7 @@ dependencies:
   crypto: ^3.0.6
   just_audio: ^0.10.4
   record: ^6.1.1
+  video_player: ^2.9.5
   flutter_local_notifications: ^19.4.2
   share_plus: ^11.0.0
   url_launcher: ^6.3.2
@@ -30,10 +31,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # NOTE: assets/app_icon.png is NOT a runtime asset (no Dart code loads
-    # it) — it is only the launcher-icon source for tools/make_icon.py, and
-    # it is binary, so it is not committed via the text-only snapshot push.
-    # CI generates a temporary B&W placeholder icon when it is absent.
+    # assets/app_icon.png is the owner's real black-and-white logo
+    # (supplied 2026-11-30): it is BOTH the launcher-icon source for
+    # tools/make_icon.py AND a runtime asset (intro poster). It is binary,
+    # so it is committed via the GitHub web UI, not the text-only snapshot
+    # push. CI generates a temporary B&W placeholder icon only when it is
+    # absent.
+    # assets/intro.mp4 is the owner's logo-reveal intro video (5s, 1080x1920),
+    # played once at startup by lib/features/splash/screens/intro_screen.dart.
+    # Binary as well — committed via the GitHub web UI.
+    - assets/app_icon.png
+    - assets/intro.mp4
     # NOTE: assets/quran.db is built by CI (tools/build_db.py) BEFORE the
     # Flutter build, and MUST be listed here — Flutter only bundles assets
     # declared in pubspec.yaml. Without this line the APK ships without the

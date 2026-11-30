@@ -8,6 +8,7 @@ import 'features/more/screens/more_screen.dart';
 import 'features/quran_reader/screens/home_screen.dart';
 import 'features/quran_reader/screens/mushaf_screen.dart';
 import 'features/recitation/screens/recitation_setup_screen.dart';
+import 'features/splash/screens/intro_screen.dart';
 
 class TajweedApp extends StatefulWidget {
   const TajweedApp({super.key, required this.prefs, required this.db});
@@ -20,6 +21,8 @@ class TajweedApp extends StatefulWidget {
 
 class _TajweedAppState extends State<TajweedApp> {
   int _index = 0;
+  // Branded intro: plays once at startup, then the main UI takes over.
+  bool _showIntro = true;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,9 @@ class _TajweedAppState extends State<TajweedApp> {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: mode,
-          home: Scaffold(
+          home: _showIntro
+              ? IntroScreen(onDone: () => setState(() => _showIntro = false))
+              : Scaffold(
             body: IndexedStack(index: _index, children: pages),
             bottomNavigationBar: NavigationBar(
               selectedIndex: _index,
