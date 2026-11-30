@@ -8,7 +8,6 @@ import 'features/more/screens/more_screen.dart';
 import 'features/quran_reader/screens/home_screen.dart';
 import 'features/quran_reader/screens/mushaf_screen.dart';
 import 'features/recitation/screens/recitation_setup_screen.dart';
-import 'features/splash/screens/intro_screen.dart';
 
 class TajweedApp extends StatefulWidget {
   const TajweedApp({super.key, required this.prefs, this.db, this.initError});
@@ -24,8 +23,9 @@ class TajweedApp extends StatefulWidget {
 }
 
 class _TajweedAppState extends State<TajweedApp> {
-  // Branded intro: plays once at startup, then the main UI takes over.
-  bool _showIntro = true;
+  // v0.2.3: the branded intro video screen is DELETED (owner order) —
+  // it crashed the app at startup on the user's S22 Ultra / Android 16.
+  // The app now opens directly on the main UI.
   AppDatabase? _db;
   Object? _initError;
   bool _retrying = false;
@@ -81,11 +81,7 @@ class _TajweedAppState extends State<TajweedApp> {
                   retrying: _retrying,
                   onRetry: _retryInit,
                 )
-              : _showIntro
-                  ? IntroScreen(
-                      onDone: () => setState(() => _showIntro = false),
-                    )
-                  : _MainScaffold(db: db, prefs: widget.prefs),
+              : _MainScaffold(db: db, prefs: widget.prefs),
         );
       },
     );
