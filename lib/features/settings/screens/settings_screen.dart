@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/services/preferences_service.dart';
 import '../../../core/theme/app_theme.dart';
@@ -128,8 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
           const ListTile(
             title: Text('حول التطبيق'),
-            subtitle: Text('تجويد | TAJWEED — الإصدار 0.1.0 (المرحلة 1)
-'
+            subtitle: Text('تجويد | TAJWEED — الإصدار 0.1.0 (المرحلة 1)\n'
                 'رفيقك لفهم القرآن وإتقانه. يعمل دون إنترنت، بلا إعلانات، '
                 'ولا تُرفع تسجيلاتك إلى أي خادم دون موافقتك.'),
           ),
