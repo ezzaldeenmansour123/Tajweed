@@ -24,8 +24,7 @@ class TafsirScreen extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(Icons.auto_stories_outlined, color: AppColors.darkBlue),
                   title: Text(b.title),
-                  subtitle: Text('${b.author}
-${b.status}'),
+                  subtitle: Text('${b.author}\n${b.status}'),
                   isThreeLine: true,
                   trailing: OutlinedButton.icon(
                     icon: const Icon(Icons.download_outlined, size: 16),
