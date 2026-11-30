@@ -40,8 +40,7 @@ class DownloadsScreen extends StatelessWidget {
           ..._packages.map((p) => Card(
                 child: ListTile(
                   title: Text(p.title),
-                  subtitle: Text('${p.size}
-${p.status}'),
+                  subtitle: Text('${p.size}\n${p.status}'),
                   isThreeLine: true,
                   trailing: p.available
                       ? const Icon(Icons.download_outlined)
