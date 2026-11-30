@@ -67,8 +67,7 @@ class RecitationReportScreen extends StatelessWidget {
                   child: ListTile(
                     leading: Icon(Icons.error_outline, color: _confidenceColor(f.confidence)),
                     title: Text('${f.type} — ${f.word}'),
-                    subtitle: Text('الآية ${f.ayah} • المتوقع: ${f.expected} • ما سُمع: ${f.heard}
-${f.reason}'),
+                    subtitle: Text('الآية ${f.ayah} • المتوقع: ${f.expected} • ما سُمع: ${f.heard}\n${f.reason}'),
                     isThreeLine: true,
                     trailing: Text(f.confidence.labelAr,
                         style: TextStyle(color: _confidenceColor(f.confidence), fontSize: 12)),
