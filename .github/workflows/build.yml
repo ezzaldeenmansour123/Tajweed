@@ -1,0 +1,74 @@
+name: tajweed build
+
+# Phase 1 CI: analyze + unit tests + debug-signed release APK.
+# No Flutter/Dart exists on the authoring machine, so NOTHING here is
+# claimed verified until this workflow is green on GitHub.
+# Signing: Phase 1 builds use Flutter's debug-signing fallback and are
+# TEST builds only. Production signing is a Phase 7 decision needing the
+# owner's release key — see PHASE1_REPORT.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.1"
+          channel: stable
+          cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Amiri font (SIL OFL 1.1, google/fonts)
+        run: |
+          mkdir -p assets/fonts
+          curl -sL --fail -o assets/fonts/Amiri-Regular.ttf \
+            https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf
+          curl -sL --fail -o assets/fonts/Amiri-Bold.ttf \
+            https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Bold.ttf
+          test -s assets/fonts/Amiri-Regular.ttf
+          test -s assets/fonts/Amiri-Bold.ttf
+          python3 -c "import os; [print(f, os.path.getsize('assets/fonts/'+f)) for f in ['Amiri-Regular.ttf','Amiri-Bold.ttf']]"
+          test $(stat -c%s assets/fonts/Amiri-Regular.ttf) -gt 100000
+
+      - name: Build Quran database from quran-uthmani edition
+        run: |
+          python3 tools/build_db.py --out assets/quran.db
+          ls -l assets/quran.db
+          sha256sum assets/quran.db | tee assets/quran.db.sha256
+
+      - name: Generate Android platform files + apply Tajweed patch
+        run: |
+          flutter create --platforms=android --project-name tajweed --org com.tajweed.app .
+          python3 tools/patch_android.py
+          python3 tools/make_icon.py
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Build APK (debug-signed TEST build)
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tajweed-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
