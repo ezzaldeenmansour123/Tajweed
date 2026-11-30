@@ -28,8 +28,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('المفضلة')),
       body: _rows.isEmpty
-          ? const Center(child: Text('لا توجد علامات مرجعية بعد.
-اضغط مطولاً على آية في المصحف لإضافتها.'))
+          ? const Center(child: Text('لا توجد علامات مرجعية بعد.\nاضغط مطولاً على آية في المصحف لإضافتها.'))
           : ListView.builder(
               itemCount: _rows.length,
               itemBuilder: (context, i) {
