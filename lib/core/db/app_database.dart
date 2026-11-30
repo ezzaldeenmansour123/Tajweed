@@ -22,12 +22,28 @@ class AppDatabase {
     final dir = await getApplicationDocumentsDirectory();
     final path = p.join(dir.path, 'quran.db');
     if (!await File(path).exists()) {
-      final bytes = await rootBundle.load(bundledAsset);
-      await File(path).writeAsBytes(bytes.buffer.asUint8List());
+      await _copyBundled(path);
     }
     _db = await openDatabase(path, readOnly: false);
-    await _verify();
+    try {
+      await _verify();
+    } catch (_) {
+      // BUG FIX (v0.2.0 launch hang): a corrupt or stale copied DB made
+      // _verify() throw, main() died before runApp, and the app hung on a
+      // blank screen forever. Rebuild the copy once from the bundle.
+      await _db?.close();
+      _db = null;
+      await File(path).delete();
+      await _copyBundled(path);
+      _db = await openDatabase(path, readOnly: false);
+      await _verify(); // throws again only if the bundle itself is bad
+    }
     await _ensureUserTables();
+  }
+
+  Future<void> _copyBundled(String path) async {
+    final bytes = await rootBundle.load(bundledAsset);
+    await File(path).writeAsBytes(bytes.buffer.asUint8List(), flush: true);
   }
 
   Future<void> _verify() async {

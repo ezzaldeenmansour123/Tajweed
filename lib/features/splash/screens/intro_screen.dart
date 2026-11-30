@@ -66,7 +66,18 @@ class _IntroScreenState extends State<IntroScreen> {
     _done = true;
     _timeout?.cancel();
     _controller.removeListener(_onTick);
-    _controller.pause();
+    // BUG FIX (v0.2.0 launch hang): pause() throws a null-check error when
+    // the controller never finished initializing, and the throw happened
+    // BEFORE onDone() — so a slow or failing video left the app frozen on
+    // the logo forever. Pause only when initialized, never let teardown
+    // block entering the app, and always hand over.
+    try {
+      if (_controller.value.isInitialized) {
+        _controller.pause();
+      }
+    } catch (_) {
+      // Video teardown must never block entering the app.
+    }
     widget.onDone();
   }
 
