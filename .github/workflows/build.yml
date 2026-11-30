@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Pillow for icon generation
+        run: pip install Pillow
+
       - name: Download Amiri font (SIL OFL 1.1, google/fonts)
         run: |
           mkdir -p assets/fonts
