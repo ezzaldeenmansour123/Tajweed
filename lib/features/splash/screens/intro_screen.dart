@@ -34,12 +34,22 @@ class _IntroScreenState extends State<IntroScreen> {
     _controller = VideoPlayerController.asset('assets/intro.mp4');
     // Hard cap: never hold the user here longer than 10s.
     _timeout = Timer(const Duration(seconds: 10), _finish);
-    _controller.initialize().then((_) {
-      if (!mounted || _done) return;
-      setState(() => _initialized = true);
-      _controller.addListener(_onTick);
-      _controller.play();
-    }).catchError((_) => _finish());
+    _initVideo();
+  }
+
+  // try/catch (not .catchError): the arrow form `=> _finish()` returns void,
+  // which the analyzer rejects as the catchError handler's return type.
+  Future<void> _initVideo() async {
+    try {
+      await _controller.initialize();
+    } catch (_) {
+      _finish();
+      return;
+    }
+    if (!mounted || _done) return;
+    setState(() => _initialized = true);
+    _controller.addListener(_onTick);
+    _controller.play();
   }
 
   void _onTick() {
