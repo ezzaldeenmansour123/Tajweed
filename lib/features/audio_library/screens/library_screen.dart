@@ -16,10 +16,11 @@ class LibraryScreen extends StatelessWidget {
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline, color: AppColors.darkBlue),
-              title: Text('التسجيلات تنزيل اختياري'),
+              title: Text('التسجيلات من مصدر موثق'),
               subtitle: Text(
-                'لا توجد تسجيلات داخل التطبيق. قبل تضمين أي قارئ نتحقق من حقوق التسجيلات '
-                'ونذكر المصدر — راجع SOURCES.md. التشغيل دون إنترنت يعمل بعد تنزيل السور.',
+                '17 قارئاً متاحون للتشغيل والتنزيل من AlQuranCloud (المصدر الموثق نفسه لنص المصحف). '
+                'لا توجد تسجيلات داخل التطبيق — شغّل بالبث أو نزّل السور للاستماع دون إنترنت. '
+                'التسجيلات حقوق أصحابها، والتنزيل للاستماع الشخصي فقط.',
               ),
             ),
           ),
@@ -33,8 +34,17 @@ class LibraryScreen extends StatelessWidget {
                   child: Icon(Icons.person_outline),
                 ),
                 title: Text(r.nameAr),
-                subtitle: Text(r.style),
-                trailing: const Icon(Icons.arrow_back_ios_new, size: 16),
+                subtitle: Text(
+                  r.isAvailable
+                      ? '${r.style} • ${r.kind == ReciterAudioKind.verseByVerse ? 'آيةً آيةً' : 'سورة كاملة'}'
+                      : '${r.style} • غير متاح من المصدر الموثق بعد',
+                ),
+                trailing: Icon(
+                  r.isAvailable
+                      ? Icons.arrow_back_ios_new
+                      : Icons.hourglass_empty_outlined,
+                  size: 16,
+                ),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => ReciterScreen(reciter: r)),
