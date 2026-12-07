@@ -100,13 +100,11 @@ void main() {
   });
 
   test('durations follow the Shaatibiyyah way', () {
-    final lazim = engine
-        .deriveForAyah(['الْحَاقَّةُ'])
-        .firstWhere((r) => r.rule == TajweedRuleType.maddLazim);
+    final lazim = engine.deriveForAyah(['الْحَاقَّةُ']).firstWhere(
+        (r) => r.rule == TajweedRuleType.maddLazim);
     expect(lazim.duration, '6 حركات');
-    final muttasil = engine
-        .deriveForAyah(['السَّمَاءِ'])
-        .firstWhere((r) => r.rule == TajweedRuleType.maddMuttasil);
+    final muttasil = engine.deriveForAyah(['السَّمَاءِ']).firstWhere(
+        (r) => r.rule == TajweedRuleType.maddMuttasil);
     expect(muttasil.duration, '4-5 حركات');
   });
 }

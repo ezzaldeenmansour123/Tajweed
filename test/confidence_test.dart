@@ -3,7 +3,9 @@ import 'package:tajweed/features/recitation/engine/confidence.dart';
 import 'package:tajweed/features/recitation/engine/models.dart';
 
 void main() {
-  test('thresholds: 0.90 confirmed, 0.70 probable, 0.40 review, below not assessed', () {
+  test(
+      'thresholds: 0.90 confirmed, 0.70 probable, 0.40 review, below not assessed',
+      () {
     expect(ConfidencePolicy.fromScore(0.95), ConfidenceLevel.confirmed);
     expect(ConfidencePolicy.fromScore(0.90), ConfidenceLevel.confirmed);
     expect(ConfidencePolicy.fromScore(0.89), ConfidenceLevel.probable);
