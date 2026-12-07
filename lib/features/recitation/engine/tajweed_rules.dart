@@ -41,31 +41,31 @@ enum TajweedRuleType {
 
 extension TajweedRuleTypeX on TajweedRuleType {
   String get labelAr => switch (this) {
-    TajweedRuleType.izharHalqi => 'إظهار حلقي',
-    TajweedRuleType.idghamWithGhunna => 'إدغام بغنة',
-    TajweedRuleType.idghamWithoutGhunna => 'إدغام بغير غنة',
-    TajweedRuleType.iqlab => 'إقلاب',
-    TajweedRuleType.ikhfaHaqiqi => 'إخفاء حقيقي',
-    TajweedRuleType.ikhfaShafawi => 'إخفاء شفوي',
-    TajweedRuleType.idghamShafawi => 'إدغام شفوي',
-    TajweedRuleType.izharShafawi => 'إظهار شفوي',
-    TajweedRuleType.maddTabiee => 'مد طبيعي',
-    TajweedRuleType.maddMuttasil => 'مد متصل',
-    TajweedRuleType.maddMunfasil => 'مد منفصل',
-    TajweedRuleType.maddBadal => 'مد بدل',
-    TajweedRuleType.maddLazim => 'مد لازم',
-    TajweedRuleType.maddArid => 'مد عارض للسكون',
-    TajweedRuleType.maddLeen => 'مد لين',
-    TajweedRuleType.maddIwad => 'مد عوض',
-    TajweedRuleType.maddSilah => 'مد صلة',
-    TajweedRuleType.qalqalahSughra => 'قلقلة صغرى',
-    TajweedRuleType.qalqalahKubra => 'قلقلة كبرى',
-    TajweedRuleType.ghunna => 'غنة',
-    TajweedRuleType.tafkhimRaa => 'تفخيم الراء',
-    TajweedRuleType.tarqiqRaa => 'ترقيق الراء',
-    TajweedRuleType.tafkhimLaam => 'تفخيم لام لفظ الجلالة',
-    TajweedRuleType.tarqiqLaam => 'ترقيق لام لفظ الجلالة',
-  };
+        TajweedRuleType.izharHalqi => 'إظهار حلقي',
+        TajweedRuleType.idghamWithGhunna => 'إدغام بغنة',
+        TajweedRuleType.idghamWithoutGhunna => 'إدغام بغير غنة',
+        TajweedRuleType.iqlab => 'إقلاب',
+        TajweedRuleType.ikhfaHaqiqi => 'إخفاء حقيقي',
+        TajweedRuleType.ikhfaShafawi => 'إخفاء شفوي',
+        TajweedRuleType.idghamShafawi => 'إدغام شفوي',
+        TajweedRuleType.izharShafawi => 'إظهار شفوي',
+        TajweedRuleType.maddTabiee => 'مد طبيعي',
+        TajweedRuleType.maddMuttasil => 'مد متصل',
+        TajweedRuleType.maddMunfasil => 'مد منفصل',
+        TajweedRuleType.maddBadal => 'مد بدل',
+        TajweedRuleType.maddLazim => 'مد لازم',
+        TajweedRuleType.maddArid => 'مد عارض للسكون',
+        TajweedRuleType.maddLeen => 'مد لين',
+        TajweedRuleType.maddIwad => 'مد عوض',
+        TajweedRuleType.maddSilah => 'مد صلة',
+        TajweedRuleType.qalqalahSughra => 'قلقلة صغرى',
+        TajweedRuleType.qalqalahKubra => 'قلقلة كبرى',
+        TajweedRuleType.ghunna => 'غنة',
+        TajweedRuleType.tafkhimRaa => 'تفخيم الراء',
+        TajweedRuleType.tarqiqRaa => 'ترقيق الراء',
+        TajweedRuleType.tafkhimLaam => 'تفخيم لام لفظ الجلالة',
+        TajweedRuleType.tarqiqLaam => 'ترقيق لام لفظ الجلالة',
+      };
 }
 
 class RulePosition {
@@ -233,8 +233,7 @@ class TajweedRuleEngine {
           words[w].contains('اللَّهَ')) {
         final prev = w > 0 ? _phonemes(words[w - 1]) : <_Phoneme>[];
         final prevVowel = prev.isEmpty ? null : prev.last.diacritics;
-        final isTarqiq =
-            prevVowel != null &&
+        final isTarqiq = prevVowel != null &&
             (prevVowel.contains('ِ') || prevVowel.contains('ٍ'));
         out.add(
           RulePosition(
@@ -315,15 +314,14 @@ class TajweedRuleEngine {
     final p = ph[i];
     // A trailing silent alif (alif al-jama'a, e.g. in قَالُوا) does not
     // count as a word-final letter for madd purposes.
-    final isAtWordEnd =
-        i == ph.length - 1 ||
+    final isAtWordEnd = i == ph.length - 1 ||
         (i == ph.length - 2 &&
             ph.last.letter == 'ا' &&
             ph.last.diacritics.isEmpty);
     final isMaddLetter =
         (p.letter == 'ا' && i > 0 && ph[i - 1].diacritics.contains('َ')) ||
-        (p.letter == 'و' && i > 0 && ph[i - 1].diacritics.contains('ُ')) ||
-        (p.letter == 'ي' && i > 0 && ph[i - 1].diacritics.contains('ِ'));
+            (p.letter == 'و' && i > 0 && ph[i - 1].diacritics.contains('ُ')) ||
+            (p.letter == 'ي' && i > 0 && ph[i - 1].diacritics.contains('ِ'));
     if (!isMaddLetter) return out;
     // Badal: hamza immediately before the madd letter.
     if (i > 0 && (ph[i - 1].letter == 'ء' || ph[i - 1].letter == 'أ')) {

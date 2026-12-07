@@ -21,9 +21,9 @@ class RecitationAnalyzer {
     AsrEngine? asr,
     TajweedRuleEngine? rules,
     WordDiffEngine? diff,
-  }) : _asr = asr ?? UnavailableAsrEngine(),
-       _rules = rules ?? TajweedRuleEngine(),
-       _diff = diff ?? WordDiffEngine();
+  })  : _asr = asr ?? UnavailableAsrEngine(),
+        _rules = rules ?? TajweedRuleEngine(),
+        _diff = diff ?? WordDiffEngine();
 
   final AsrEngine _asr;
   final TajweedRuleEngine _rules;
@@ -54,8 +54,8 @@ class RecitationAnalyzer {
     if (audioQuality != null) {
       layerStatus[FindingLayer.audioQuality] =
           audioQuality.verdict == AudioQualityVerdict.good
-          ? ConfidenceLevel.confirmed
-          : ConfidenceLevel.probable;
+              ? ConfidenceLevel.confirmed
+              : ConfidenceLevel.probable;
       if (audioQuality.verdict == AudioQualityVerdict.unusable) {
         findings.add(
           RecitationFinding(
@@ -105,8 +105,7 @@ class RecitationAnalyzer {
             // A text diff is "confirmed" only if the ASR itself was
             // confident; otherwise it stays a note for human review.
             confidence: ConfidencePolicy.fromScore(transcript.meanConfidence),
-            reason:
-                'مقارنة النص المسمع بالنص القرآني (ثقة التعرف: '
+            reason: 'مقارنة النص المسمع بالنص القرآني (ثقة التعرف: '
                 '${(transcript.meanConfidence * 100).toStringAsFixed(0)}٪)',
           ),
         );
@@ -133,11 +132,19 @@ class RecitationAnalyzer {
     }
     if (layerStatus[FindingLayer.memorization] == ConfidenceLevel.notAssessed) {
       plan.add(
-        'لم يُقيَّم الحفظ في هذه الجلسة: نزّل نموذج التعرف الصوتي من التنزيلات أولاً.',
+        'لم تُقيَّم مطابقة الكلمات في هذه الجلسة: نموذج التعرف الصوتي الموثق غير متاح بعد، فلا نخترع نتائج. راجع قواعد التجويد المتوقعة من النص واستمع إلى تسجيلك.',
       );
     }
     if (audioQuality?.verdict == AudioQualityVerdict.unusable) {
       plan.add('أعد التسجيل في مكان هادئ وبمسافة ثابتة من الميكروفون.');
+    }
+
+    if (audioQuality != null) {
+      scores[FindingLayer.audioQuality] = switch (audioQuality.verdict) {
+        AudioQualityVerdict.good => 100,
+        AudioQualityVerdict.poor => 60,
+        AudioQualityVerdict.unusable => 0,
+      };
     }
 
     return SessionReport(

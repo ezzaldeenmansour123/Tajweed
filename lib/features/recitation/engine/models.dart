@@ -19,19 +19,19 @@ enum ConfidenceLevel {
 
 extension ConfidenceLevelX on ConfidenceLevel {
   String get labelAr => switch (this) {
-    ConfidenceLevel.confirmed => 'خطأ مؤكد',
-    ConfidenceLevel.probable => 'ملاحظة تحتاج مراجعة',
-    ConfidenceLevel.needsHumanReview => 'يحتاج مراجعة بشرية',
-    ConfidenceLevel.notAssessed => 'لم يُقيَّم',
-  };
+        ConfidenceLevel.confirmed => 'خطأ مؤكد',
+        ConfidenceLevel.probable => 'ملاحظة تحتاج مراجعة',
+        ConfidenceLevel.needsHumanReview => 'يحتاج مراجعة بشرية',
+        ConfidenceLevel.notAssessed => 'لم يُقيَّم',
+      };
 
   /// Score weight: only confirmed findings reduce a score.
   double get scoreWeight => switch (this) {
-    ConfidenceLevel.confirmed => 1.0,
-    ConfidenceLevel.probable => 0.0,
-    ConfidenceLevel.needsHumanReview => 0.0,
-    ConfidenceLevel.notAssessed => 0.0,
-  };
+        ConfidenceLevel.confirmed => 1.0,
+        ConfidenceLevel.probable => 0.0,
+        ConfidenceLevel.needsHumanReview => 0.0,
+        ConfidenceLevel.notAssessed => 0.0,
+      };
 }
 
 enum FindingLayer {
@@ -49,17 +49,17 @@ enum FindingLayer {
 
 extension FindingLayerX on FindingLayer {
   String get labelAr => switch (this) {
-    FindingLayer.memorization => 'الحفظ',
-    FindingLayer.pronunciation => 'النطق',
-    FindingLayer.tashkeel => 'التشكيل',
-    FindingLayer.makhraj => 'المخارج',
-    FindingLayer.sifat => 'الصفات',
-    FindingLayer.tajweed => 'أحكام التجويد',
-    FindingLayer.madd => 'المدود',
-    FindingLayer.ghunna => 'الغنة',
-    FindingLayer.waqf => 'الوقف والابتداء',
-    FindingLayer.audioQuality => 'جودة التسجيل',
-  };
+        FindingLayer.memorization => 'الحفظ',
+        FindingLayer.pronunciation => 'النطق',
+        FindingLayer.tashkeel => 'التشكيل',
+        FindingLayer.makhraj => 'المخارج',
+        FindingLayer.sifat => 'الصفات',
+        FindingLayer.tajweed => 'أحكام التجويد',
+        FindingLayer.madd => 'المدود',
+        FindingLayer.ghunna => 'الغنة',
+        FindingLayer.waqf => 'الوقف والابتداء',
+        FindingLayer.audioQuality => 'جودة التسجيل',
+      };
 }
 
 enum DiffKind { deletion, addition, substitution, reorder, repetition, correct }
@@ -117,15 +117,15 @@ enum SessionMode {
 
 extension SessionModeX on SessionMode {
   String get labelAr => switch (this) {
-    SessionMode.specificAyahs => 'تسميع آيات محددة',
-    SessionMode.fullSurah => 'تسميع سورة كاملة',
-    SessionMode.fromMemory => 'تسميع من الحفظ دون إظهار النص',
-    SessionMode.withText => 'التسميع مع عرض النص',
-    SessionMode.randomTest => 'اختبار عشوائي من المحفوظ',
-    SessionMode.reviewMistakes => 'مراجعة الأخطاء السابقة',
-    SessionMode.repeated => 'التسميع المتكرر',
-    SessionMode.advanced => 'اختبار متقدم للحفظ والتجويد',
-  };
+        SessionMode.specificAyahs => 'تسميع آيات محددة',
+        SessionMode.fullSurah => 'تسميع سورة كاملة',
+        SessionMode.fromMemory => 'تسميع من الحفظ دون إظهار النص',
+        SessionMode.withText => 'التسميع مع عرض النص',
+        SessionMode.randomTest => 'اختبار عشوائي من المحفوظ',
+        SessionMode.reviewMistakes => 'مراجعة الأخطاء السابقة',
+        SessionMode.repeated => 'التسميع المتكرر',
+        SessionMode.advanced => 'اختبار متقدم للحفظ والتجويد',
+      };
 }
 
 class SessionReport {

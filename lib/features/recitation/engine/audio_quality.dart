@@ -26,10 +26,10 @@ enum AudioQualityVerdict { good, poor, unusable }
 
 extension AudioQualityVerdictX on AudioQualityVerdict {
   String get labelAr => switch (this) {
-    AudioQualityVerdict.good => 'جودة جيدة',
-    AudioQualityVerdict.poor => 'جودة ضعيفة',
-    AudioQualityVerdict.unusable => 'غير صالح للتحليل — أعد التسجيل',
-  };
+        AudioQualityVerdict.good => 'جودة جيدة',
+        AudioQualityVerdict.poor => 'جودة ضعيفة',
+        AudioQualityVerdict.unusable => 'غير صالح للتحليل — أعد التسجيل',
+      };
 }
 
 class AudioQualityAnalyzer {
@@ -68,8 +68,8 @@ class AudioQualityAnalyzer {
     final verdict = reasons.length >= 2 || rms < 0.005
         ? AudioQualityVerdict.unusable
         : reasons.isEmpty
-        ? AudioQualityVerdict.good
-        : AudioQualityVerdict.poor;
+            ? AudioQualityVerdict.good
+            : AudioQualityVerdict.poor;
     return AudioQuality(
       durationMs: durationMs,
       rms: rms,
