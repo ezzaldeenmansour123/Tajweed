@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/app_info.dart';
 import 'core/db/app_database.dart';
+import 'core/router/app_router.dart';
 import 'core/services/preferences_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/audio_library/screens/library_screen.dart';
@@ -8,6 +11,9 @@ import 'features/more/screens/more_screen.dart';
 import 'features/quran_reader/screens/home_screen.dart';
 import 'features/quran_reader/screens/mushaf_screen.dart';
 import 'features/recitation/screens/recitation_setup_screen.dart';
+
+/// Global navigator so notification taps can open the wird screen.
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 class TajweedApp extends StatefulWidget {
   const TajweedApp({super.key, required this.prefs, this.db, this.initError});
@@ -23,9 +29,6 @@ class TajweedApp extends StatefulWidget {
 }
 
 class _TajweedAppState extends State<TajweedApp> {
-  // v0.2.3: the branded intro video screen is DELETED (owner order) —
-  // it crashed the app at startup on the user's S22 Ultra / Android 16.
-  // The app now opens directly on the main UI.
   AppDatabase? _db;
   Object? _initError;
   bool _retrying = false;
@@ -65,16 +68,22 @@ class _TajweedAppState extends State<TajweedApp> {
       valueListenable: widget.prefs.themeMode,
       builder: (context, mode, _) {
         return MaterialApp(
-          title: 'تجويد | TAJWEED',
+          navigatorKey: navigatorKey,
+          title: kAppName,
           debugShowCheckedModeBanner: false,
           locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: mode,
-          // BUG FIX (v0.2.2): show the error screen whenever startup
-          // failed, not only when db is null — v0.2.1's screen was
-          // unreachable because `db` was already assigned when init()
-          // threw.
+          // v0.2.4 fix: the named-route table existed since Phase 1 but
+          // was never registered, so every pushNamed threw at runtime.
+          onGenerateRoute: AppRouter.onGenerateRoute,
           home: (db == null || _initError != null)
               ? _StartupErrorScreen(
                   error: _initError,
@@ -88,8 +97,7 @@ class _TajweedAppState extends State<TajweedApp> {
   }
 }
 
-/// The main 5-tab shell, extracted so the startup-error branch in
-/// TajweedApp.build stays readable.
+/// The main 5-tab shell.
 class _MainScaffold extends StatefulWidget {
   const _MainScaffold({required this.db, required this.prefs});
   final AppDatabase db;
@@ -108,7 +116,7 @@ class _MainScaffoldState extends State<_MainScaffold> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       HomeScreen(db: widget.db, prefs: widget.prefs, onNavigate: _go),
-      const MushafScreen(),
+      MushafScreen(prefs: widget.prefs),
       const RecitationSetupScreen(),
       const LibraryScreen(),
       const MoreScreen(),
@@ -150,8 +158,8 @@ class _MainScaffoldState extends State<_MainScaffold> {
   }
 }
 
-/// Shown instead of a silent blank hang when the database fails to load
-/// at startup. Shows the real error and lets the user retry.
+/// Shown instead of a silent blank hang when startup fails. Shows the
+/// real error and lets the user retry.
 class _StartupErrorScreen extends StatelessWidget {
   const _StartupErrorScreen({
     required this.error,
@@ -174,7 +182,7 @@ class _StartupErrorScreen extends StatelessWidget {
               const Icon(Icons.error_outline, size: 48, color: Colors.red),
               const SizedBox(height: 16),
               const Text(
-                'تعذّر فتح قاعدة بيانات المصحف',
+                'تعذّر بدء التطبيق',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
