@@ -21,8 +21,14 @@ Verification (hard fail on any mismatch):
     only — the display text keeps full tashkeel untouched).
 
 Writes a SQLite DB with the schema in lib/core/db/app_database.dart
-(SCHEMA_VERSION 1). No invented text: any failure aborts with exit != 0
+(SCHEMA_VERSION 2). No invented text: any failure aborts with exit != 0
 and no DB file is left behind.
+
+Schema v2 (2026-12-07) also bundles التفسير الميسر (AlQuranCloud
+edition ar.muyassar, King Fahd Quran Complex publication) into the
+`tafsir` table after the same hard verification (114/6236, per-surah
+counts, zero empty texts, spot checks). User-data tables no longer
+live in quran.db — the app keeps them in a separate user.db.
 """
 import argparse
 import hashlib
@@ -69,31 +75,22 @@ CREATE VIRTUAL TABLE ayahs_fts USING fts5(
   content='ayahs', content_rowid='rowid', tokenize='unicode61'
 );
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE bookmarks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  surah INTEGER NOT NULL, ayah INTEGER NOT NULL, note TEXT DEFAULT '',
-  created_at INTEGER NOT NULL, UNIQUE(surah, ayah)
+-- Bundled tafsir (schema v2): التفسير الميسر, verified complete below.
+-- User-data tables (bookmarks, memorized, ...) deliberately do NOT live
+-- in quran.db any more: the app keeps them in a separate user.db so a
+-- Quran-DB rebuild can never wipe user data.
+CREATE TABLE tafsir_books (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL,
+  source TEXT NOT NULL, bundled INTEGER NOT NULL DEFAULT 1
 );
-CREATE TABLE reading_position (id INTEGER PRIMARY KEY CHECK (id = 1),
-  surah INTEGER NOT NULL, ayah INTEGER NOT NULL, updated_at INTEGER NOT NULL);
-CREATE TABLE memorized (
-  surah INTEGER NOT NULL, ayah INTEGER NOT NULL,
-  status TEXT NOT NULL, next_review INTEGER, updated_at INTEGER NOT NULL,
-  PRIMARY KEY (surah, ayah));
-CREATE TABLE wird_history (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  surah INTEGER NOT NULL, ayah INTEGER NOT NULL, shown_at INTEGER NOT NULL);
-CREATE TABLE recitation_sessions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  surah INTEGER NOT NULL, ayah_from INTEGER NOT NULL, ayah_to INTEGER NOT NULL,
-  mode TEXT NOT NULL, duration_ms INTEGER NOT NULL,
-  report_json TEXT NOT NULL, created_at INTEGER NOT NULL);
-CREATE TABLE downloads (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL,
-  url TEXT NOT NULL, size_bytes INTEGER, sha256 TEXT,
-  status TEXT NOT NULL, downloaded_bytes INTEGER NOT NULL DEFAULT 0,
-  path TEXT, updated_at INTEGER NOT NULL);
+CREATE TABLE tafsir (
+  book_id TEXT NOT NULL, surah INTEGER NOT NULL, ayah INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (book_id, surah, ayah)
+);
 """
+
+TAFSIR_API_URL = "https://api.alquran.cloud/v1/quran/ar.muyassar"
 
 SPOT_CHECKS = [
     (1, 1, "بِسْمِ"),
@@ -185,6 +182,48 @@ def main():
             fail(f"spot check {sn}:{an}: got {got[:40]!r}, expected prefix {prefix!r}")
     print(f"verified: 114 surahs, 6236 ayahs, basmala stripped x112, spot checks OK")
 
+    # --- Tafsir: التفسير الميسر (schema v2, bundled offline) -------------
+    # Source: AlQuranCloud edition ar.muyassar (King Fahd Quran Complex
+    # publication). Verified hard: edition id, 114 surahs, 6236 ayahs,
+    # per-surah counts, zero empty texts, spot check 2:255.
+    treq = urllib.request.Request(TAFSIR_API_URL, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(treq, timeout=120) as resp:
+            traw = resp.read()
+    except Exception as e:
+        fail(f"could not download {TAFSIR_API_URL}: {e}")
+    print(f"tafsir downloaded {len(traw)} bytes, sha256={hashlib.sha256(traw).hexdigest()}")
+    try:
+        tdata = json.loads(traw.decode("utf-8"))
+    except Exception as e:
+        fail(f"invalid tafsir JSON: {e}")
+    if tdata.get("code") != 200:
+        fail(f"tafsir API code is not 200: {tdata.get('code')}")
+    tedition = tdata["data"]["edition"]
+    if tedition.get("identifier") != "ar.muyassar":
+        fail(f"unexpected tafsir edition: {tedition.get('identifier')}")
+    tsurahs = tdata["data"]["surahs"]
+    if len(tsurahs) != 114:
+        fail(f"tafsir surah count {len(tsurahs)} != 114")
+    trows = []
+    for s in tsurahs:
+        n = s["number"]
+        if len(s["ayahs"]) != META_COUNTS[n - 1]:
+            fail(f"tafsir surah {n}: {len(s['ayahs'])} ayahs, expected {META_COUNTS[n - 1]}")
+        for a in s["ayahs"]:
+            t = a["text"].strip()
+            if not t:
+                fail(f"empty tafsir text at {n}:{a['numberInSurah']}")
+            trows.append(("muyassar", n, a["numberInSurah"], t))
+    if len(trows) != 6236:
+        fail(f"tafsir total {len(trows)} != 6236")
+    tmap = {(r[1], r[2]): r[3] for r in trows}
+    if not tmap.get((2, 255), "").startswith("الله الذي لا يستحق"):
+        fail("tafsir spot check 2:255 failed")
+    if not tmap.get((1, 1), "").strip():
+        fail("tafsir spot check 1:1 failed")
+    print("tafsir verified: muyassar 114 surahs, 6236 ayahs, spot checks OK")
+
     tmp = args.out + ".tmp"
     if os.path.exists(tmp):
         os.remove(tmp)
@@ -201,18 +240,26 @@ def main():
         db.execute(
             "INSERT INTO ayahs_fts(rowid, text_plain, surah, ayah) "
             "SELECT rowid, text_plain, surah, ayah FROM ayahs")
-        db.execute("INSERT INTO meta VALUES ('schema_version', '1')")
+        db.execute(
+            "INSERT INTO tafsir_books VALUES (?,?,?,?,1)",
+            ("muyassar", "التفسير الميسر", "مجمع الملك فهد لطباعة المصحف الشريف",
+             "AlQuranCloud edition ar.muyassar"))
+        db.executemany("INSERT INTO tafsir VALUES (?,?,?,?)", trows)
+        db.execute("INSERT INTO meta VALUES ('schema_version', '2')")
         db.execute("INSERT INTO meta VALUES ('text_source', 'AlQuranCloud quran-uthmani (Tanzil Uthmani text)')")
         db.execute("INSERT INTO meta VALUES ('text_license', 'CC BY 3.0, Tanzil Project — verbatim only')")
         db.execute("INSERT INTO meta VALUES ('ayah_count', '6236')")
+        db.execute("INSERT INTO meta VALUES ('tafsir_source', 'AlQuranCloud ar.muyassar — التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف')")
+        db.execute("INSERT INTO meta VALUES ('tafsir_count', '6236')")
         db.execute("INSERT INTO meta VALUES ('built_utc', ?)",
                    (__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),))
         db.commit()
         n = db.execute("SELECT COUNT(*) FROM ayahs").fetchone()[0]
         nf = db.execute("SELECT COUNT(*) FROM ayahs_fts").fetchone()[0]
-        if n != 6236 or nf != 6236:
-            fail(f"DB row check failed: ayahs={n} fts={nf}")
-        print(f"DB OK: ayahs={n} fts={nf}")
+        nt = db.execute("SELECT COUNT(*) FROM tafsir").fetchone()[0]
+        if n != 6236 or nf != 6236 or nt != 6236:
+            fail(f"DB row check failed: ayahs={n} fts={nf} tafsir={nt}")
+        print(f"DB OK: ayahs={n} fts={nf} tafsir={nt}")
     finally:
         db.close()
     os.replace(tmp, args.out)

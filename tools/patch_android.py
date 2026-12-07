@@ -5,9 +5,11 @@ Run AFTER `flutter create --platforms=android` in CI (see build.yml).
 Sets the fixed applicationId (never change after first shipped build),
 minSdk 24, core library desugaring (required by flutter_local_notifications
 — see https://developer.android.com/studio/write/java8-support.html),
-permissions (minimal: mic only when recording, notifications, exact
-alarms, boot-completed for wird reminders), app label, and night-mode
-support. Fails loudly if the expected Flutter template markers move.
+permissions (final v0.2.4 set: INTERNET for user-requested audio/tafsir,
+RECORD_AUDIO only when recording, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED
++ WAKE_LOCK for inexact wird reminders, ACCESS_NETWORK_STATE), app label,
+pinned compile/target SDK 36, backup rules excluding recordings, and
+night-mode support. Fails loudly if the expected Flutter template markers move.
 
 Every patch step is idempotent: re-running the script on an already
 patched file is a no-op for that step.
@@ -76,6 +78,15 @@ def patch_gradle(path, text):
             'minSdk = 24' if is_kts else 'minSdk 24',
             "minSdk=24")
 
+    # --- compileSdk / targetSdk pinned to 36 ---------------------------
+    # The template delegates to flutter.compileSdkVersion etc.; pin the
+    # numbers so the shipped target never drifts with a Flutter upgrade.
+    for key in ("compileSdk", "targetSdk"):
+        if not re.search(rf'{key}\s*=?\s*36\b', text):
+            sub(rf'(?<!\w){key}\s*=?\s*[^\s\n]+',
+                f'{key} = 36' if is_kts else f'{key} 36',
+                f"{key}=36")
+
     # --- core library desugaring flag -----------------------------------
     # Kotlin DSL (AGP 4.1+): isCoreLibraryDesugaringEnabled = true
     # Groovy DSL:           coreLibraryDesugaringEnabled true
@@ -114,6 +125,9 @@ def patch_gradle(path, text):
         fail(f"applicationId com.tajweed.app missing after patch in {path}")
     if not re.search(r'minSdk\s*=?\s*24\b', text):
         fail(f"minSdk 24 not present after patch in {path}")
+    for key in ("compileSdk", "targetSdk"):
+        if not re.search(rf'{key}\s*=?\s*36\b', text):
+            fail(f"{key} 36 not present after patch in {path}")
     if "oreLibraryDesugaringEnabled" not in text or "desugar_jdk_libs" not in text:
         fail(f"core library desugaring not present after patch in {path}")
 
@@ -136,20 +150,26 @@ def main():
         fail("AndroidManifest.xml not found — run flutter create first")
     MANIFEST.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Minimal permissions. RECORD_AUDIO is requested only when the user
-         starts a recitation session; recordings stay on-device by default
-         and are never uploaded without explicit consent. -->
+    <!-- Final permission set (v0.2.4). INTERNET is used only for
+         user-requested audio streaming/downloads and tafsir downloads
+         from the verified source. RECORD_AUDIO is requested only when
+         the user starts a recitation session; recordings stay
+         on-device and are excluded from backup. Wird reminders use
+         inexact alarms, so no SCHEDULE_EXACT_ALARM. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:label="تجويد"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -169,16 +189,41 @@ def main():
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
         <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
     </application>
 </manifest>
 """, encoding="utf-8")
     print("wrote AndroidManifest.xml (applicationId com.tajweed.app)")
+
+    # Backup rules: recitation recordings are never backed up or
+    # transferred; everything else follows the platform defaults.
+    xml_dir = ROOT / "android" / "app" / "src" / "main" / "res" / "xml"
+    xml_dir.mkdir(parents=True, exist_ok=True)
+    (xml_dir / "backup_rules.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="recitations/" />
+</full-backup-content>
+""", encoding="utf-8")
+    (xml_dir / "data_extraction_rules.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="recitations/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="recitations/" />
+    </device-transfer>
+</data-extraction-rules>
+""", encoding="utf-8")
+    print("wrote backup rules (recordings excluded)")
 
 
 if __name__ == "__main__":
