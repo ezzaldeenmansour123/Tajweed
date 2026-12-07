@@ -12,23 +12,42 @@ class AssistantScreen extends StatefulWidget {
 
 class _AssistantScreenState extends State<AssistantScreen> {
   final _controller = TextEditingController();
-  final _messages = <({bool mine, String text})>[];
+  final _messages = <({bool mine, String text, List<String> sources})>[];
   bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   Future<void> _ask() async {
     final q = _controller.text.trim();
     if (q.isEmpty || _busy) return;
     setState(() {
-      _messages.add((mine: true, text: q));
+      _messages.add((mine: true, text: q, sources: const []));
       _controller.clear();
       _busy = true;
     });
-    final kb = KnowledgeBase(AppDatabase());
-    final answer = await kb.answer(q);
-    setState(() {
-      _messages.add((mine: false, text: answer.text));
-      _busy = false;
-    });
+    try {
+      final answer = await KnowledgeBase(AppDatabase()).answer(q);
+      if (!mounted) return;
+      setState(() {
+        _messages
+            .add((mine: false, text: answer.text, sources: answer.sources));
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add((
+          mine: false,
+          text: 'تعذّر البحث الآن: $e',
+          sources: const [],
+        ));
+        _busy = false;
+      });
+    }
   }
 
   @override
@@ -40,7 +59,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              'مساعد استرجاعي: يجيب من النص القرآني الموثق فقط، ويقول «لا أملك إجابة موثقة» عند غياب المصدر. لا يفتي ولا يدّعي العلم.',
+              'مساعد استرجاعي: يجيب من النص القرآني الموثق والتفسير الميسر فقط، مع ذكر المصدر، ويقول «لا أملك إجابة موثقة» عند غياب المصدر. لا يفتي ولا يدّعي العلم.',
               style: TextStyle(fontSize: 12, color: AppColors.mutedGrey),
               textAlign: TextAlign.center,
             ),
@@ -61,9 +80,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
                           color: m.mine ? AppColors.cream : AppColors.palePink,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
-                            child: Text(
-                              m.text,
-                              style: const TextStyle(height: 1.8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.text,
+                                    style: const TextStyle(height: 1.8)),
+                                if (m.sources.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'المصادر: ${m.sources.join(' • ')}',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.mutedGrey),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),
