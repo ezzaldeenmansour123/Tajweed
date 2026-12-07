@@ -1,11 +1,14 @@
 name: tajweed build
 
-# Phase 1 CI: analyze + unit tests + debug-signed release APK.
-# No Flutter/Dart exists on the authoring machine, so NOTHING here is
-# claimed verified until this workflow is green on GitHub.
-# Signing: Phase 1 builds use Flutter's debug-signing fallback and are
-# TEST builds only. Production signing is a Phase 7 decision needing the
-# owner's release key — see PHASE1_REPORT.md.
+# CI: analyze + unit tests + release APK artifact.
+# Signing (v0.2.4): the CI artifact is debug-signed ONLY as a build
+# intermediate. The delivered APK is re-signed locally with the stable
+# production keystore (cert SHA-256
+# 78fd1862b28c983bfab8da39c31e51993a93381f94490d0546eda06bfe4b5fac),
+# which never enters CI or this repository. Every future release must
+# reuse that same keystore so updates install over previous versions.
+# Optional future step: the owner pastes four GitHub Secrets himself
+# (keystore base64 + passwords) to move signing into CI.
 
 on:
   push:
@@ -24,19 +27,11 @@ jobs:
           flutter-version: "3.35.1"
           channel: stable
           cache: true
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install Pillow for icon generation
-        run: pip install Pillow
 
       - name: Download Amiri font (SIL OFL 1.1, google/fonts)
         run: |
@@ -47,8 +42,10 @@ jobs:
             https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Bold.ttf
           test -s assets/fonts/Amiri-Regular.ttf
           test -s assets/fonts/Amiri-Bold.ttf
-          python3 -c "import os; [print(f, os.path.getsize('assets/fonts/'+f)) for f in ['Amiri-Regular.ttf','Amiri-Bold.ttf']]"
-          test $(stat -c%s assets/fonts/Amiri-Regular.ttf) -gt 100000
+          # Pinned SHA-256 (computed from the verified google/fonts files
+          # on 2026-12-07) — a changed font file fails the build loudly.
+          echo "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7  assets/fonts/Amiri-Regular.ttf" | sha256sum -c -
+          echo "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827  assets/fonts/Amiri-Bold.ttf" | sha256sum -c -
 
       - name: Build Quran database from quran-uthmani edition
         run: |
@@ -68,11 +65,17 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
-      - name: Unit tests
-        run: flutter test
+      - name: Unit tests (golden screenshots excluded — generated locally)
+        run: flutter test --exclude-tags golden
 
-      - name: Build APK (debug-signed TEST build)
+      - name: Build APK (CI intermediate — re-signed locally for delivery)
         run: flutter build apk --release
+
+      - name: Verify APK bundles the Quran database
+        run: |
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -q "assets/flutter_assets/assets/quran.db"
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -q "lib/arm64-v8a/libflutter.so"
+          echo "APK content check passed" 
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
