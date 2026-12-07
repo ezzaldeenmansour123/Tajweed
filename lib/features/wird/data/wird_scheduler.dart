@@ -33,8 +33,7 @@ class WirdSchedule {
       if (startDate != null &&
           day.isBefore(
             DateTime(startDate!.year, startDate!.month, startDate!.day),
-          ))
-        continue;
+          )) continue;
       if (endDate != null &&
           day.isAfter(DateTime(endDate!.year, endDate!.month, endDate!.day)))
         continue;
