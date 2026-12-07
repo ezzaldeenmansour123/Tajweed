@@ -57,6 +57,7 @@ jobs:
         run: |
           flutter create --platforms=android --project-name tajweed --org com.tajweed.app .
           python3 tools/patch_android.py
+          python3 -m pip install --quiet pillow
           python3 tools/make_icon.py
 
       - name: Install dependencies
