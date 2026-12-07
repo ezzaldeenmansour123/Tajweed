@@ -87,6 +87,7 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
+          fontFamily: 'Amiri',
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.darkBlue,
