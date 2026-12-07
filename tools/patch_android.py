@@ -204,6 +204,32 @@ def main():
 """, encoding="utf-8")
     print("wrote AndroidManifest.xml (applicationId com.tajweed.app)")
 
+    # MainActivity alignment (v0.2.5 fix): `flutter create --org
+    # com.tajweed.app --project-name tajweed` generates MainActivity in
+    # package com.tajweed.app.tajweed, while the manifest declares
+    # ".MainActivity" under namespace com.tajweed.app. R8 then shrinks
+    # the real MainActivity away as unreferenced and the app crashes on
+    # launch with ClassNotFoundException. Relocate MainActivity into
+    # the com.tajweed.app package so manifest, namespace, and class
+    # agree.
+    kotlin_root = ROOT / "android" / "app" / "src" / "main" / "kotlin"
+    generated = kotlin_root / "com" / "tajweed" / "app" / "tajweed" / "MainActivity.kt"
+    target = kotlin_root / "com" / "tajweed" / "app" / "MainActivity.kt"
+    if generated.exists():
+        text = generated.read_text(encoding="utf-8")
+        text = text.replace("package com.tajweed.app.tajweed",
+                            "package com.tajweed.app")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        generated.unlink()
+        try:
+            generated.parent.rmdir()
+        except OSError:
+            pass
+        print("relocated MainActivity to package com.tajweed.app")
+    elif not target.exists():
+        fail("MainActivity.kt not found — run flutter create first")
+
     # Backup rules: recitation recordings are never backed up or
     # transferred; everything else follows the platform defaults.
     xml_dir = ROOT / "android" / "app" / "src" / "main" / "res" / "xml"
