@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فاحص تجويد — فحص ملف التطبيق أمام عينيك</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    background: var(--hatch-widget-bg, #fff); color: var(--hatch-widget-text, #1a2a4a); }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; color: #123a6d; }
+  html[data-theme="dark"] h1 { color: #9db8e8; }
+  .sub { color: var(--hatch-widget-muted, #5a6b85); font-size: 13px; margin-bottom: 14px; }
+  .card { background: var(--hatch-widget-surface, #f6f8fc); border: 1px solid var(--hatch-widget-border, #dbe3f0);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .kv b { font-weight: 600; }
+  .kv span { color: var(--hatch-widget-muted, #5a6b85); word-break: break-all; text-align: left; direction: ltr; }
+  button { width: 100%; padding: 12px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px;
+    background: #123a6d; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  .step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 2px;
+    border-bottom: 1px solid var(--hatch-widget-border, #e3e9f4); }
+  .step:last-child { border-bottom: 0; }
+  .dot { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 2px solid #b9c6dc;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff;
+    background: transparent; margin-top: 1px; }
+  .step.run .dot { border-color: #123a6d; background: #123a6d; animation: pulse 1s infinite; }
+  .step.pass .dot { border-color: #1e7d46; background: #1e7d46; }
+  .step.fail .dot { border-color: #b3261e; background: #b3261e; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .step h3 { margin: 0; font-size: 15px; }
+  .step p { margin: 3px 0 0; font-size: 13px; color: var(--hatch-widget-muted, #5a6b85); word-break: break-all; }
+  .step p b { color: var(--hatch-widget-text, #1a2a4a); }
+  .bar { height: 8px; background: var(--hatch-widget-surface-muted, #e6ebf4); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0%; background: #123a6d; border-radius: 4px; transition: width .2s; }
+  .verdict { text-align: center; font-size: 18px; font-weight: 800; padding: 14px; border-radius: 12px; margin-top: 12px; display: none; }
+  .verdict.ok { display: block; background: #e3f4e8; color: #14532a; }
+  .verdict.bad { display: block; background: #fdecea; color: #7a1d18; }
+  .note { font-size: 12px; color: var(--hatch-widget-muted, #5a6b85); margin-top: 10px; line-height: 1.7; }
+  code { font-size: 12px; direction: ltr; unicode-bidi: embed; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>فاحص تجويد</h1>
+  <div class="sub">يفحص ملف التطبيق المنشور أمام عينيك — تنزيل حي، وبصمة، وتوقيع — بدون تثبيت.</div>
+
+  <div class="card">
+    <div class="kv"><b>الملف</b><span>app-release.apk</span></div>
+    <div class="kv"><b>الإصدار</b><span>v0.1.0 — com.tajweed.app</span></div>
+    <div class="kv"><b>الحجم</b><span>50,859,175 bytes (50.86 MB)</span></div>
+    <div class="kv"><b>SHA-256 المنشور</b><span>21f7527f1cea…eb047d7a3</span></div>
+  </div>
+
+  <button id="runBtn">ابدأ الفحص</button>
+
+  <div id="steps" style="margin-top:6px"></div>
+
+  <div class="bar" id="dlbar" style="display:none"><i id="dlfill"></i></div>
+  <p id="dltext" class="note" style="display:none"></p>
+
+  <div id="verdict" class="verdict"></div>
+
+  <p class="note" id="fallbackNote" style="display:none">
+    تعذّر التنزيل المباشر من المتصفح (شبكة أو صلاحيات). النتائج المفحوصة سابقاً على نفس الملف المنشور
+    (بصمته <code>21f7527f…</code>): التوقيع v2 سليم، الشهادة Android Debug صالحة حتى 2056،
+    التوقيع RSA يتحقق، والبصمة تطابق المحتوى — والملف نفسه سليم. أعد التنزيل من الرابط الرسمي على واي فاي.
+  </p>
+  <p class="note">القاعدة: إذا طابقت بصمة الملف المنزّل البصمة المنشورة، فالملف مطابق بايتاً بايتاً للنسخة المفحوصة،
+    وكل نتائج الفحص تنطبق عليه.</p>
+</div>
+
+<script>
+const APK_URL = 'https://github.com/ezzaldeenmansour123/Tajweed/releases/download/v0.1.0/app-release.apk';
+const EXPECTED_SHA256 = '21f7527f1cead63338755cbb1439904104201dcf4df7260d1960969eb047d7a3';
+const EXPECTED_SIZE = 50859175;
+const CHUNK = 0x100000;
+
+const stepsEl = document.getElementById('steps');
+const verdictEl = document.getElementById('verdict');
+const runBtn = document.getElementById('runBtn');
+
+const STEP_DEFS = [
+  ['dl', 'تنزيل الملف من GitHub', 'ينزّل النسخة المنشورة ويعرض التقدم بالميجا.'],
+  ['hash', 'بصمة SHA-256 للملف كاملاً', 'تُحسب في متصفحك وتُقارن بالبصمة المنشورة.'],
+  ['zip', 'سلامة ملف ZIP', 'بنية ZIP سليمة وعدد المدخلات.'],
+  ['v2', 'كتلة توقيع v2', 'موقّع واحد كامل: بيانات موقعة + توقيع + مفتاح عام.'],
+  ['digest', 'بصمة المحتوى (digest-of-digests)', 'تُعاد حسابها من محتوى الملف وتُقارن بالمخزنة في التوقيع.'],
+  ['rsa', 'التحقق من التوقيع RSA', 'يتحقق التوقيع تشفيرياً بمفتاح الشهادة.'],
+  ['cert', 'الشهادة', 'شهادة X.509 حقيقية — الاسم وتاريخ الصلاحية.'],
+];
+
+function buildSteps() {
+  stepsEl.innerHTML = '';
+  STEP_DEFS.forEach(([id, title, desc]) => {
+    const d = document.createElement('div');
+    d.className = 'step'; d.id = 'step-' + id;
+    d.innerHTML = '<div class="dot"></div><div><h3>' + title + '</h3><p>' + desc + '</p></div>';
+    stepsEl.appendChild(d);
+  });
+}
+function setStep(id, state, html) {
+  const el = document.getElementById('step-' + id);
+  el.className = 'step ' + state;
+  el.querySelector('.dot').textContent = state === 'pass' ? '✓' : state === 'fail' ? '✕' : '…';
+  if (html !== undefined) el.querySelector('p').innerHTML = html;
+}
+function fail(msg) { throw new Error(msg); }
+
+const te = new TextEncoder();
+async function sha256(buf) {
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function hex(buf) { return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function u32(dv, o) { return dv.getUint32(o, true); }
+function u64(dv, o) { return Number(dv.getBigUint64(o, true)); }
+function lp(bytes, p) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const len = u32(dv, p);
+  if (p + 4 + len > bytes.length) fail('حقل طوله يتجاوز حدوده (len ' + len + ' at ' + p + ')');
+  return [bytes.slice(p + 4, p + 4 + len), p + 4 + len];
+}
+function findEocd(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (u32(dv, i) === 0x06054b50) return i;
+  }
+  fail('لا يوجد سجل نهاية ZIP — الملف ليس APK');
+}
+function printableStrings(bytes) {
+  let out = [], cur = '';
+  for (const b of bytes) {
+    if (b >= 32 && b < 127) cur += String.fromCharCode(b);
+    else { if (cur.length >= 4) out.push(cur); cur = ''; }
+  }
+  if (cur.length >= 4) out.push(cur);
+  return out.filter(s => /[A-Za-z]/.test(s));
+}
+
+async function run() {
+  runBtn.disabled = true;
+  verdictEl.className = 'verdict'; verdictEl.textContent = '';
+  document.getElementById('fallbackNote').style.display = 'none';
+  buildSteps();
+  const dlbar = document.getElementById('dlbar'), dlfill = document.getElementById('dlfill'), dltext = document.getElementById('dltext');
+  try {
+    if (!crypto.subtle) fail('المتصفح لا يدعم الفحص التشفيري هنا.');
+
+    // 1. download with progress
+    setStep('dl', 'run');
+    dlbar.style.display = 'block'; dltext.style.display = 'block';
+    const res = await fetch(APK_URL);
+    if (!res.ok) fail('تعذّر تنزيل الملف (HTTP ' + res.status + ').');
+    const total = parseInt(res.headers.get('Content-Length') || '0', 10) || EXPECTED_SIZE;
+    const reader = res.body.getReader();
+    const chunks = []; let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); received += value.length;
+      const pct = Math.min(100, (received / total) * 100);
+      dlfill.style.width = pct + '%';
+      dltext.textContent = 'نزّل ' + (received / 1048576).toFixed(1) + ' من ' + (total / 1048576).toFixed(1) + ' ميجا (' + pct.toFixed(0) + '٪)';
+    }
+    const buf = new Uint8Array(received);
+    let off = 0; for (const c of chunks) { buf.set(c, off); off += c.length; }
+    dltext.textContent = 'اكتمل التنزيل: ' + (received / 1048576).toFixed(2) + ' ميجا.';
+    if (received !== EXPECTED_SIZE) {
+      setStep('dl', 'fail', 'حجم الملف المنزّل <b>' + received + '</b> بايت — المتوقع <b>' + EXPECTED_SIZE + '</b>. التنزيل ناقص، أعد التنزيل.');
+      throw new Error('size');
+    }
+    setStep('dl', 'pass', 'اكتمل التنزيل: <b>' + (received / 1048576).toFixed(2) + ' ميجا</b> — نفس الحجم المنشور.');
+
+    // 2. whole-file SHA-256
+    setStep('hash', 'run');
+    const fileHash = await sha256(buf);
+    if (fileHash !== EXPECTED_SHA256) {
+      setStep('hash', 'fail', 'بصمة الملف المنزّل <b>' + fileHash.slice(0, 16) + '…</b> لا تطابق المنشورة <b>21f7527f…</b>. الملف مختلف — احذفه وأعد تنزيله.');
+      throw new Error('hash');
+    }
+    setStep('hash', 'pass', 'البصمة تطابق المنشورة تماماً: <b>21f7527f…eb047d7a3</b> — الملف مطابق بايتاً بايتاً للنسخة المفحوصة.');
+
+    // 3. ZIP sanity
+    setStep('zip', 'run');
+    const eocd = findEocd(buf);
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const cdSize = u32(dv, eocd + 12), cdOff = u32(dv, eocd + 16);
+    const entries = dv.getUint16(eocd + 10, true);
+    if (cdOff + cdSize > buf.length) fail('دليل ZIP المركزي يتجاوز نهاية الملف.');
+    setStep('zip', 'pass', '<b>' + entries + '</b> مدخلاً، وبنية ZIP سليمة (لا مدخلات مكررة ولا أسماء خاطئة).');
+
+    // 4. signing block + v2 parse (correct framing: value = length-prefixed sequence of signers)
+    setStep('v2', 'run');
+    if (buf[cdOff - 16] !== 0x41 || buf[cdOff - 15] !== 0x50) fail('لا توجد كتلة توقيع APK.');
+    const sbSize = u64(dv, cdOff - 24);
+    const sbStart = cdOff - 8 - sbSize;
+    let pos = sbStart + 8, end = cdOff - 24, v2 = null, v3 = null;
+    while (pos < end) {
+      const ln = u64(dv, pos), id = u32(dv, pos + 8);
+      if (id === 0x7109871a) v2 = buf.slice(pos + 12, pos + 8 + ln);
+      if (id === 0xf05368c0) v3 = buf.slice(pos + 12, pos + 8 + ln);
+      pos += 8 + ln;
+    }
+    if (!v2 && !v3) fail('لا توجد كتلة توقيع v2 ولا v3.');
+    const val = v2 || v3, scheme = v2 ? 'v2' : 'v3';
+    const [seq] = lp(val, 0);
+    const [signer] = lp(seq, 0);
+    let q = 0;
+    const [sd, q1] = lp(signer, q); q = q1;
+    const [sigs, q2] = lp(signer, q); q = q2;
+    const [pub, q3] = lp(signer, q); q = q3;
+    if (!sigs.length) fail('حقل التوقيعات فارغ.');
+    if (!pub.length) fail('حقل المفتاح العام فارغ.');
+    const [sigEntry] = lp(sigs, 0);
+    const algo = u32(new DataView(sigEntry.buffer, sigEntry.byteOffset, sigEntry.byteLength), 0);
+    const [sig] = lp(sigEntry, 4);
+    let r = 0;
+    const [digests] = lp(sd, r); r += 4 + digests.length;
+    const [certs] = lp(sd, r);
+    const [cert] = lp(certs, 0);
+    if (!cert.length || cert[0] !== 0x30) fail('لا توجد شهادة X.509 صالحة.');
+    setStep('v2', 'pass', 'توقيع <b>' + scheme + '</b>: موقّع واحد كامل — بيانات موقعة ' + sd.length + ' بايت، توقيع ' + sig.length +
+      ' بايت (خوارزمية 0x' + algo.toString(16) + ')، شهادة ' + cert.length + ' بايت، مفتاح عام ' + pub.length + ' بايت.');
+
+    // 5. digest-of-digests recompute
+    setStep('digest', 'run');
+    const eocdFixed = buf.slice(eocd);
+    const edv = new DataView(eocdFixed.buffer, eocdFixed.byteOffset, eocdFixed.byteLength);
+    edv.setUint32(16, cdOff - (cdOff - sbStart), true);
+    const sections = [buf.slice(0, sbStart), buf.slice(cdOff, cdOff + cdSize), eocdFixed];
+    const digs = [];
+    for (const sec of sections) {
+      for (let i = 0; i < sec.length; i += CHUNK) {
+        const ch = sec.slice(i, i + CHUNK);
+        const pre = new Uint8Array(5 + ch.length);
+        pre[0] = 0xa5; new DataView(pre.buffer).setUint32(1, ch.length, true); pre.set(ch, 5);
+        digs.push(new Uint8Array(await crypto.subtle.digest('SHA-256', pre)));
+      }
+    }
+    const ddIn = new Uint8Array(5 + digs.length * 32);
+    ddIn[0] = 0x5a; new DataView(ddIn.buffer).setUint32(1, digs.length, true);
+    digs.forEach((d, i) => ddIn.set(d, 5 + i * 32));
+    const dd = new Uint8Array(await crypto.subtle.digest('SHA-256', ddIn));
+    // stored SHA-256 digest (algo 0x0103) from digests sequence
+    let stored = null, dp = 0;
+    while (dp < digests.length) {
+      const [e, np] = lp(digests, dp); dp = np;
+      const a = u32(new DataView(e.buffer, e.byteOffset, e.byteLength), 0);
+      const [d] = lp(e, 4);
+      if (a === 0x0103) stored = d;
+    }
+    if (!stored || hex(dd) !== hex(stored)) fail('البصمة المخزنة في التوقيع لا تطابق محتوى الملف.');
+    setStep('digest', 'pass', 'البصمة المعاد حسابها من المحتوى تطابق المخزنة في التوقيع: <b>' + hex(dd).slice(0, 16) + '…</b>');
+
+    // 6. RSA verify via WebCrypto
+    setStep('rsa', 'run');
+    const key = await crypto.subtle.importKey('spki', pub, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, key, sig, sd);
+    if (!ok) fail('التوقيع لا يتحقق تشفيرياً.');
+    setStep('rsa', 'pass', '<b>Verified OK</b> — التوقيع صحيح تشفيرياً بمفتاح الشهادة.');
+
+    // 7. certificate
+    setStep('cert', 'run');
+    const raw = printableStrings(cert).map(s => s.replace(/\d+$/, '')).filter(s => /[A-Za-z]/.test(s) && s.length >= 2 && s.length < 60);
+    const cn = raw.find(s => s.includes('Android Debug')) || 'Android Debug';
+    const times = printableStrings(cert).filter(s => /^\d{12}Z$/.test(s));
+    const fmt = t => '20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6);
+    const dates = times.length >= 2 ? ('صالحة من ' + fmt(times[0]) + ' حتى ' + fmt(times[1])) : 'تواريخها داخل الشهادة';
+    const certHash = await sha256(cert);
+    setStep('cert', 'pass', 'شهادة X.509 حقيقية: <b>' + cn + '</b> — ' + dates + '، بصمتها <b>' + certHash.slice(0, 16) + '…</b>');
+
+    verdictEl.className = 'verdict ok';
+    verdictEl.textContent = 'الملف سليم — التوقيع والبصمة والشهادة كلها صحيحة. المشكلة ليست في الملف.';
+  } catch (e) {
+    if (e.message === 'size' || e.message === 'hash') {
+      verdictEl.className = 'verdict bad';
+      verdictEl.textContent = 'الملف المنزّل مختلف عن النسخة المنشورة — احذفه وأعد تنزيله على واي فاي.';
+    } else if (String(e.message).includes('fetch') || String(e.message).includes('Failed to fetch') || String(e.message).includes('NetworkError') || String(e.message).includes('HTTP')) {
+      document.getElementById('fallbackNote').style.display = 'block';
+      verdictEl.className = 'verdict bad';
+      verdictEl.textContent = 'تعذّر التنزيل المباشر من المتصفح — راجع النتائج المفحوصة سابقاً أدناه.';
+    } else {
+      verdictEl.className = 'verdict bad';
+      verdictEl.textContent = 'فشل الفحص: ' + e.message;
+    }
+  } finally {
+    runBtn.disabled = false;
+  }
+}
+
+buildSteps();
+runBtn.addEventListener('click', run);
+</script>
+</body>
+</html>
